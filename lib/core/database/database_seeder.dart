@@ -2,6 +2,8 @@ import 'package:sqflite/sqflite.dart';
 
 class DatabaseSeeder {
   static Future<void> seedDatabase(Database db) async {
+    await _seedCardioMetabolicHistory(db);
+
     final count = Sqflite.firstIntValue(
       await db.rawQuery('SELECT COUNT(*) FROM telehealth_doctors'),
     );
@@ -695,5 +697,57 @@ class DatabaseSeeder {
     });
 
     await batch.commit(noResult: true);
+  }
+
+  static Future<void> _seedCardioMetabolicHistory(Database db) async {
+    final cmCount = Sqflite.firstIntValue(
+      await db.rawQuery('SELECT COUNT(*) FROM cardio_metabolic_assessments'),
+    );
+    if (cmCount != null && cmCount > 0) return;
+
+    final now = DateTime.now();
+    await db.insert('cardio_metabolic_assessments', {
+      'id': 'cm_seed_02',
+      'timestamp': now
+          .subtract(const Duration(days: 30))
+          .millisecondsSinceEpoch,
+      'age': 38,
+      'biological_sex': 'male',
+      'height_cm': 176.0,
+      'weight_kg': 77.5,
+      'activity_level': 'light',
+      'systolic_bp': 126,
+      'total_cholesterol': 188.0,
+      'hdl_cholesterol': 59.0,
+      'is_smoker': 0,
+      'has_diabetes': 0,
+      'on_bp_treatment': 1,
+      'bmi': 25.0,
+      'bmr_kcal': 1690.0,
+      'tdee_kcal': 2323.8,
+      'framingham_risk_percent': 3.4,
+      'risk_tier': 'LOW',
+    });
+
+    await db.insert('cardio_metabolic_assessments', {
+      'id': 'cm_seed_01',
+      'timestamp': now.subtract(const Duration(days: 3)).millisecondsSinceEpoch,
+      'age': 38,
+      'biological_sex': 'male',
+      'height_cm': 176.0,
+      'weight_kg': 74.2,
+      'activity_level': 'moderate',
+      'systolic_bp': 118,
+      'total_cholesterol': 168.0,
+      'hdl_cholesterol': 62.0,
+      'is_smoker': 0,
+      'has_diabetes': 0,
+      'on_bp_treatment': 1,
+      'bmi': 24.0,
+      'bmr_kcal': 1657.0,
+      'tdee_kcal': 2568.4,
+      'framingham_risk_percent': 2.5,
+      'risk_tier': 'LOW',
+    });
   }
 }

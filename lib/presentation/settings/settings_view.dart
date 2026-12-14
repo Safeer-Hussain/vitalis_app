@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/theme_mode_provider.dart';
 import '../../core/utils/app_feedback.dart';
+import '../cardio_metabolic/cardio_metabolic_view.dart';
 import '../fhir/widgets/fhir_export_modal.dart';
 import 'emergency_ice_modal.dart';
 import 'recruiter_debug_drawer.dart';
@@ -148,6 +149,37 @@ class SettingsView extends ConsumerWidget {
               ),
               const SizedBox(height: 12),
               Card(
+                child: ListTile(
+                  leading: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: colorScheme.secondaryContainer,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(
+                      Icons.monitor_heart_outlined,
+                      color: colorScheme.onSecondaryContainer,
+                    ),
+                  ),
+                  title: const Text(
+                    'Cardio-Metabolic & Framingham CVD Risk',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: const Text(
+                    'Compute 10-year vascular risk score, BMI, BMR & TDEE',
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const CardioMetabolicView(),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 12),
+              Card(
                 child: Column(
                   children: [
                     ListTile(
@@ -224,7 +256,7 @@ class SettingsView extends ConsumerWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Version 1.0.0+1 (Android SDK 36 Compliant)',
+                        'Version 1.0.2+3 (Android SDK 36 Compliant)',
                         style: TextStyle(
                           fontSize: 11,
                           color: colorScheme.onSurfaceVariant.withAlpha(180),

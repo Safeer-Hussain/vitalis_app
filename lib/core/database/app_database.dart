@@ -7,7 +7,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 class AppDatabase {
   static const String _databaseName = 'vitalis_clinical_vault.db';
-  static const int _databaseVersion = 1;
+  static const int _databaseVersion = 2;
 
   static Database? _database;
 
@@ -41,7 +41,18 @@ class AppDatabase {
       dbPath,
       version: _databaseVersion,
       onCreate: _onCreate,
+      onUpgrade: _onUpgrade,
     );
+  }
+
+  static Future<void> _onUpgrade(
+    Database db,
+    int oldVersion,
+    int newVersion,
+  ) async {
+    if (oldVersion < 2) {
+      await _createCardioMetabolicTable(db);
+    }
   }
 
   static Future<void> _onCreate(Database db, int version) async {
@@ -153,6 +164,33 @@ class AppDatabase {
         content TEXT NOT NULL,
         timestamp INTEGER NOT NULL,
         clinical_summary TEXT
+      )
+    ''');
+
+    await _createCardioMetabolicTable(db);
+  }
+
+  static Future<void> _createCardioMetabolicTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS cardio_metabolic_assessments (
+        id TEXT PRIMARY KEY,
+        timestamp INTEGER NOT NULL,
+        age INTEGER NOT NULL,
+        biological_sex TEXT NOT NULL,
+        height_cm REAL NOT NULL,
+        weight_kg REAL NOT NULL,
+        activity_level TEXT NOT NULL,
+        systolic_bp INTEGER NOT NULL,
+        total_cholesterol REAL NOT NULL,
+        hdl_cholesterol REAL NOT NULL,
+        is_smoker INTEGER NOT NULL,
+        has_diabetes INTEGER NOT NULL,
+        on_bp_treatment INTEGER NOT NULL,
+        bmi REAL NOT NULL,
+        bmr_kcal REAL NOT NULL,
+        tdee_kcal REAL NOT NULL,
+        framingham_risk_percent REAL NOT NULL,
+        risk_tier TEXT NOT NULL
       )
     ''');
   }

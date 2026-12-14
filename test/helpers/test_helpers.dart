@@ -1,12 +1,14 @@
 import 'dart:async';
 
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:vitalis_app/core/clinical/cardio_metabolic_calculator.dart';
 import 'package:vitalis_app/core/di/injection_container.dart';
 import 'package:vitalis_app/core/fhir/fhir_r4_service.dart';
 import 'package:vitalis_app/core/slm/clinical_safety_classifier.dart';
 import 'package:vitalis_app/core/slm/gemma_clinical_slm_engine.dart';
 import 'package:vitalis_app/data/models/ai_triage_model.dart';
 import 'package:vitalis_app/data/models/biomarker_model.dart';
+import 'package:vitalis_app/data/models/cardio_metabolic_model.dart';
 import 'package:vitalis_app/data/models/fhir_bundle_model.dart';
 import 'package:vitalis_app/data/models/lab_report_model.dart';
 import 'package:vitalis_app/data/models/medical_device_model.dart';
@@ -15,6 +17,7 @@ import 'package:vitalis_app/data/models/telehealth_appointment_model.dart';
 import 'package:vitalis_app/data/models/telehealth_doctor_model.dart';
 import 'package:vitalis_app/data/models/vital_reading_model.dart';
 import 'package:vitalis_app/domain/repositories/ai_triage_repository.dart';
+import 'package:vitalis_app/domain/repositories/cardio_metabolic_repository.dart';
 import 'package:vitalis_app/domain/repositories/fhir_repository.dart';
 import 'package:vitalis_app/domain/repositories/lab_repository.dart';
 import 'package:vitalis_app/domain/repositories/prescription_repository.dart';
@@ -462,6 +465,60 @@ class FakeFhirRepository implements FhirRepository {
   }
 }
 
+class FakeCardioMetabolicRepository implements CardioMetabolicRepository {
+  final List<CardioMetabolicModel> assessments = [
+    CardioMetabolicModel(
+      id: 'cm_test_01',
+      timestamp: DateTime(2026, 12, 10, 9, 30),
+      age: 38,
+      biologicalSex: BiologicalSex.male,
+      heightCm: 176.0,
+      weightKg: 74.2,
+      activityLevel: ActivityLevel.moderate,
+      systolicBp: 118,
+      totalCholesterol: 168.0,
+      hdlCholesterol: 62.0,
+      isSmoker: false,
+      hasDiabetes: false,
+      onBpTreatment: true,
+      bmi: 24.0,
+      bmrKcal: 1657.0,
+      tdeeKcal: 2568.4,
+      framinghamRiskPercent: 2.5,
+      riskTier: CardioRiskTier.low,
+    ),
+  ];
+
+  ClinicalBaselineInputs baselineToReturn = const ClinicalBaselineInputs(
+    systolicBp: 132,
+    totalCholesterol: 210.0,
+    hdlCholesterol: 48.0,
+    onBpTreatment: true,
+    hasDiabetesIndicator: false,
+    syncedSourceSummary: 'Synced EHR: SBP 132 mmHg, TC 210 / HDL 48 mg/dL, Active Antihypertensive Rx',
+  );
+
+  @override
+  Future<List<CardioMetabolicModel>> getAssessmentHistory() async {
+    return List.from(assessments);
+  }
+
+  @override
+  Future<void> saveAssessment(CardioMetabolicModel assessment) async {
+    assessments.insert(0, assessment);
+  }
+
+  @override
+  Future<void> deleteAssessment(String id) async {
+    assessments.removeWhere((item) => item.id == id);
+  }
+
+  @override
+  Future<ClinicalBaselineInputs> resolveClinicalBaseline() async {
+    return baselineToReturn;
+  }
+}
+
 void registerTestDependencies({
   FakeVitalsRepository? vitals,
   FakeTelehealthRepository? telehealth,
@@ -469,6 +526,7 @@ void registerTestDependencies({
   FakePrescriptionRepository? prescriptions,
   FakeAiTriageRepository? triage,
   FakeFhirRepository? fhir,
+  FakeCardioMetabolicRepository? cardioMetabolic,
 }) {
   SharedPreferences.setMockInitialValues({});
   if (sl.isRegistered<VitalsRepository>()) {
@@ -489,6 +547,12 @@ void registerTestDependencies({
   if (sl.isRegistered<FhirRepository>()) {
     sl.unregister<FhirRepository>();
   }
+  if (sl.isRegistered<CardioMetabolicCalculator>()) {
+    sl.unregister<CardioMetabolicCalculator>();
+  }
+  if (sl.isRegistered<CardioMetabolicRepository>()) {
+    sl.unregister<CardioMetabolicRepository>();
+  }
 
   sl.registerSingleton<VitalsRepository>(vitals ?? FakeVitalsRepository());
   sl.registerSingleton<TelehealthRepository>(
@@ -500,4 +564,10 @@ void registerTestDependencies({
   );
   sl.registerSingleton<AiTriageRepository>(triage ?? FakeAiTriageRepository());
   sl.registerSingleton<FhirRepository>(fhir ?? FakeFhirRepository());
+  sl.registerSingleton<CardioMetabolicCalculator>(
+    const CardioMetabolicCalculator(),
+  );
+  sl.registerSingleton<CardioMetabolicRepository>(
+    cardioMetabolic ?? FakeCardioMetabolicRepository(),
+  );
 }

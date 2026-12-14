@@ -15,7 +15,10 @@ import '../../domain/repositories/lab_repository.dart';
 import '../../domain/repositories/prescription_repository.dart';
 import '../../domain/repositories/telehealth_repository.dart';
 import '../../domain/repositories/vitals_repository.dart';
+import '../clinical/cardio_metabolic_calculator.dart';
 import '../fhir/fhir_r4_service.dart';
+import '../../data/repositories/cardio_metabolic_repository_impl.dart';
+import '../../domain/repositories/cardio_metabolic_repository.dart';
 
 final sl = GetIt.instance;
 
@@ -73,6 +76,23 @@ Future<void> initDependencyInjection() async {
         sl<LabRepository>(),
         sl<PrescriptionRepository>(),
         sl<FhirR4Service>(),
+      ),
+    );
+  }
+
+  // Cardio-Metabolic & Framingham CVD Risk Engine (Sprint 26)
+  if (!sl.isRegistered<CardioMetabolicCalculator>()) {
+    sl.registerLazySingleton<CardioMetabolicCalculator>(
+      () => const CardioMetabolicCalculator(),
+    );
+  }
+
+  if (!sl.isRegistered<CardioMetabolicRepository>()) {
+    sl.registerLazySingleton<CardioMetabolicRepository>(
+      () => CardioMetabolicRepositoryImpl(
+        sl<VitalsRepository>(),
+        sl<LabRepository>(),
+        sl<PrescriptionRepository>(),
       ),
     );
   }

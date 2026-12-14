@@ -253,3 +253,53 @@ This autonomous roadmap provides daily engineering sprints for continuous iterat
   1. On-device weights loading with zero network transmission.
   2. Sub-50ms time-to-first-token inference on modern physical mobile NPU/GPU.
   3. Strict clinical safety classifier gating all model outputs.
+
+---
+
+### Sprint 26: Framingham 10-Year CVD Risk & Metabolic (BMI/BMR) Calculator
+- Status: COMPLETED
+- Scope: Implement clinical Framingham 10-year cardiovascular disease risk stratification paired with Mifflin-St Jeor BMI/BMR/TDEE computation correlated directly against live SQLite vitals, lipid panels, and antihypertensive prescriptions.
+- Acceptance Criteria:
+  1. D'Agostino (2008) sex-specific Framingham 10-year CVD risk computation with Low, Borderline, Intermediate, and High clinical tiers.
+  2. Real-time clinical baseline auto-sync pulling latest Systolic BP, Total Cholesterol, HDL, and active BP medications from SQLite repositories.
+  3. Persistent `cardio_metabolic_assessments` SQLite table (schema v2 migration) with full form validation and 360dp landscape dual-pane UI.
+
+---
+
+### Sprint 27: Clinical Immunization & Structured Allergy Ledger
+- Status: SCHEDULED
+- Scope: Construct longitudinal vaccine immunization dose series tracking (lot number, administration site, booster dates) and allergen reaction severity grading persisted in SQLite.
+- Acceptance Criteria:
+  1. Normalized SQLite tables for immunizations and structured allergies with SNOMED/CVX code mapping.
+  2. Reaction severity stratification (`MILD`, `MODERATE`, `ANAPHYLAXIS`) integrated into AI Clinical Triage safety checks.
+  3. Master-detail landscape ledger with filtered search and validation modals.
+
+---
+
+### Sprint 28: Clinical Hydration & Renal Electrolyte Balance Tracker
+- Status: SCHEDULED
+- Scope: Build renal electrolyte & daily fluid balance tracking correlated with serum creatinine/eGFR biomarkers from the Lab Diagnostics Vault.
+- Acceptance Criteria:
+  1. Daily net fluid intake vs clinical weight-adjusted fluid target calculator with interactive progress gauges.
+  2. Serum sodium, potassium, and eGFR correlation alerts when values deviate outside renal thresholds.
+  3. Offline SQLite persistence with instant Riverpod UI reactivity.
+
+---
+
+### Sprint 29: Digital Prescription Authenticity & Clinical QR Verifier
+- Status: SCHEDULED
+- Scope: Implement deterministic HMAC/SHA-256 clinical prescription payload serialization, verification badge rendering, and offline pharmacy dispenser validation.
+- Acceptance Criteria:
+  1. Canonical JSON prescription envelope signed with SHA-256 tamper-evident clinical digest.
+  2. Interactive verification modal validating prescription integrity, prescriber NPI format, and fill expiry.
+  3. Zero external server dependency for offline verification.
+
+---
+
+### Sprint 30: Longitudinal ECG Waveform & HRV Autonomic Analytics
+- Status: SCHEDULED
+- Scope: Expand native telemetry channels with simulated single-lead Lead-I ECG morphology rendering and heart rate variability (SDNN/RMSSD) autonomic recovery analytics.
+- Acceptance Criteria:
+  1. CustomCanvas 60fps P-QRS-T waveform visualizer with caliper timing markers.
+  2. RMSSD and SDNN parasympathetic recovery index persisted across 14-day windows.
+  3. Zero `RenderFlex` overflow across 360dp landscape and mobile portrait viewports.

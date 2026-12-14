@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/utils/app_feedback.dart';
+import '../cardio_metabolic/cardio_metabolic_view.dart';
 import 'vitals_notifier.dart';
 import 'widgets/device_pairing_sheet.dart';
 import 'widgets/live_telemetry_card.dart';
@@ -72,6 +73,8 @@ class VitalsView extends ConsumerWidget {
         const SizedBox(height: 12),
         VitalsTrendChart(vitals: state.historicalVitals),
         const SizedBox(height: 12),
+        _buildCardioMetabolicShortcutCard(context),
+        const SizedBox(height: 12),
         _buildHistoricalLogsHeader(context),
         const SizedBox(height: 8),
         ...state.historicalVitals
@@ -119,12 +122,56 @@ class VitalsView extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 VitalsTrendChart(vitals: state.historicalVitals),
+                const SizedBox(height: 10),
+                _buildCardioMetabolicShortcutCard(context),
                 const SizedBox(height: 80),
               ],
             ),
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildCardioMetabolicShortcutCard(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Card(
+      child: ListTile(
+        leading: Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: colorScheme.secondaryContainer,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(
+            Icons.calculate_outlined,
+            color: colorScheme.onSecondaryContainer,
+            size: 20,
+          ),
+        ),
+        title: Text(
+          'Cardio-Metabolic & 10-Yr CVD Risk',
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: colorScheme.onSurface,
+          ),
+        ),
+        subtitle: Text(
+          'Framingham vascular score, BMI & BMR correlated with SQLite vitals',
+          style: TextStyle(fontSize: 11, color: colorScheme.onSurfaceVariant),
+        ),
+        trailing: Icon(
+          Icons.arrow_forward_ios_rounded,
+          size: 14,
+          color: colorScheme.primary,
+        ),
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const CardioMetabolicView()),
+          );
+        },
+      ),
     );
   }
 

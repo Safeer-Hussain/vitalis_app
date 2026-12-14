@@ -2,6 +2,22 @@
 
 All notable changes to the Vitalis Clinical Ecosystem are documented in this file.
 
+## [1.0.2+3] - 2026-12-14
+
+### Added
+- **Framingham 10-Year CVD Risk & Metabolic (BMI/BMR) Calculator (Sprint 26)**:
+  - Implemented `CardioMetabolicCalculator` featuring D'Agostino (2008) sex-specific 10-year Framingham General Cardiovascular Disease risk stratification (`LOW`, `BORDERLINE`, `INTERMEDIATE`, `HIGH`), WHO BMI classification, Mifflin-St Jeor BMR, and activity-adjusted TDEE.
+  - Upgraded `AppDatabase` schema to version 2 with `cardio_metabolic_assessments` SQLite table, migration handler (`onUpgrade`), and deterministic baseline longitudinal seeding in `DatabaseSeeder`.
+  - Built `CardioMetabolicRepositoryImpl` with live EHR correlation reading Systolic BP from `VitalsRepository`, Total Cholesterol / HDL / HbA1c from `LabRepository`, and antihypertensive / glycemic therapy indicators from `PrescriptionRepository`.
+  - Created `CardioMetabolicView` and `CardioMetabolicNotifier` supporting portrait and 360dp dual-pane landscape views, strict field validation, and one-tap EHR auto-sync, wired directly into `VitalsView` and `SettingsView`.
+  - Extended `docs/AUTONOMOUS_BACKLOG.md` with Phase 2 roadmap (Sprints 26-30).
+
+### Changed
+- Bumped application version to `1.0.2+3` in `pubspec.yaml` and `SettingsView`.
+- Updated `.github/workflows/ci.yml` to run `flutter analyze --no-fatal-infos` for cross-SDK stability.
+- Updated `android/app/build.gradle.kts` `minSdk` to `flutter.minSdkVersion` for Flutter 3.47+ release APK compatibility.
+- Added automated unit and widget tests (`test/unit/cardio_metabolic_test.dart`, `test/widget/cardio_metabolic_view_test.dart`) bringing total suite count to 48 passing tests.
+
 ## [1.0.1+2] - 2026-11-18
 
 ### Added
