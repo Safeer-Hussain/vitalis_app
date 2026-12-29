@@ -10,15 +10,18 @@ import 'package:vitalis_app/data/models/ai_triage_model.dart';
 import 'package:vitalis_app/data/models/biomarker_model.dart';
 import 'package:vitalis_app/data/models/cardio_metabolic_model.dart';
 import 'package:vitalis_app/data/models/fhir_bundle_model.dart';
+import 'package:vitalis_app/data/models/immunization_record_model.dart';
 import 'package:vitalis_app/data/models/lab_report_model.dart';
 import 'package:vitalis_app/data/models/medical_device_model.dart';
 import 'package:vitalis_app/data/models/prescription_model.dart';
+import 'package:vitalis_app/data/models/structured_allergy_model.dart';
 import 'package:vitalis_app/data/models/telehealth_appointment_model.dart';
 import 'package:vitalis_app/data/models/telehealth_doctor_model.dart';
 import 'package:vitalis_app/data/models/vital_reading_model.dart';
 import 'package:vitalis_app/domain/repositories/ai_triage_repository.dart';
 import 'package:vitalis_app/domain/repositories/cardio_metabolic_repository.dart';
 import 'package:vitalis_app/domain/repositories/fhir_repository.dart';
+import 'package:vitalis_app/domain/repositories/immunization_allergy_repository.dart';
 import 'package:vitalis_app/domain/repositories/lab_repository.dart';
 import 'package:vitalis_app/domain/repositories/prescription_repository.dart';
 import 'package:vitalis_app/domain/repositories/telehealth_repository.dart';
@@ -353,8 +356,11 @@ class FakeAiTriageRepository implements AiTriageRepository {
   }
 
   @override
-  ClinicalSafetyResult evaluateInputSafety(String prompt) {
-    return _classifier.evaluateInput(prompt);
+  ClinicalSafetyResult evaluateInputSafety(
+    String prompt, {
+    List<StructuredAllergyModel> activeAllergies = const [],
+  }) {
+    return _classifier.evaluateInputWithAllergies(prompt, activeAllergies);
   }
 
   @override
@@ -363,7 +369,16 @@ class FakeAiTriageRepository implements AiTriageRepository {
     required List<VitalReadingModel> recentVitals,
     required List<LabReportModel> labReports,
     required List<PrescriptionModel> prescriptions,
+    List<StructuredAllergyModel> activeAllergies = const [],
   }) async* {
+    final safety = _classifier.evaluateInputWithAllergies(
+      userPrompt,
+      activeAllergies,
+    );
+    if (safety.isGated) {
+      yield safety.gatingMessage ?? 'Clinical safety gate triggered.';
+      return;
+    }
     yield 'Clinical ';
     yield 'triage ';
     yield 'assessment.';
@@ -519,6 +534,131 @@ class FakeCardioMetabolicRepository implements CardioMetabolicRepository {
   }
 }
 
+class FakeImmunizationAllergyRepository
+    implements ImmunizationAllergyRepository {
+  final List<ImmunizationRecordModel> immunizations = [
+    ImmunizationRecordModel(
+      id: 'imm_test_01',
+      vaccineName: 'COVID-19 mRNA (Moderna Spikevax)',
+      cvxCode: '207',
+      doseSeries: 'Updated Booster',
+      doseNumber: 2,
+      totalDosesInSeries: 2,
+      lotNumber: 'MOD-2026-441A',
+      manufacturer: 'ModernaTX, Inc.',
+      administrationSite: 'Left Deltoid IM',
+      administeredDate: DateTime.now().subtract(const Duration(days: 90)),
+      nextBoosterDate: DateTime.now().add(const Duration(days: 270)),
+      providerName: 'Dr. Elena Rostova, MD',
+      verificationStatus: 'VERIFIED',
+      clinicalNotes: 'No adverse reactions.',
+    ),
+    ImmunizationRecordModel(
+      id: 'imm_test_02',
+      vaccineName: 'Influenza, Seasonal Quadrivalent (IIV4)',
+      cvxCode: '141',
+      doseSeries: 'Annual Dose',
+      doseNumber: 1,
+      totalDosesInSeries: 1,
+      lotNumber: 'SNF-8829K',
+      manufacturer: 'Sanofi Pasteur',
+      administrationSite: 'Right Deltoid IM',
+      administeredDate: DateTime.now().subtract(const Duration(days: 335)),
+      nextBoosterDate: DateTime.now().add(const Duration(days: 25)),
+      providerName: 'Vitalis Preventive Care Clinic',
+      verificationStatus: 'VERIFIED',
+      clinicalNotes: 'Booster due soon.',
+    ),
+  ];
+
+  final List<StructuredAllergyModel> allergies = [
+    StructuredAllergyModel(
+      id: 'alg_test_01',
+      allergenName: 'Penicillin',
+      snomedCode: '764146007',
+      category: 'MEDICATION',
+      severity: AllergySeverity.anaphylaxis,
+      reactionManifestation: 'Laryngeal edema, urticaria, hypotension',
+      onsetDate: DateTime(2020, 4, 12),
+      clinicalStatus: 'ACTIVE',
+      requiresEpinephrine: true,
+      crossReactivityTokens: const [
+        'penicillin',
+        'amoxicillin',
+        'ampicillin',
+        'augmentin',
+      ],
+      clinicalNotes: 'Strict beta-lactam avoidance.',
+    ),
+    StructuredAllergyModel(
+      id: 'alg_test_02',
+      allergenName: 'Aspirin / NSAIDs',
+      snomedCode: '387458008',
+      category: 'MEDICATION',
+      severity: AllergySeverity.moderate,
+      reactionManifestation: 'Periorbital swelling, pruritic rash',
+      onsetDate: DateTime(2023, 6, 8),
+      clinicalStatus: 'ACTIVE',
+      requiresEpinephrine: false,
+      crossReactivityTokens: const ['aspirin', 'ibuprofen', 'naproxen'],
+      clinicalNotes: 'Acetaminophen tolerated.',
+    ),
+    StructuredAllergyModel(
+      id: 'alg_test_03',
+      allergenName: 'Natural Rubber Latex',
+      snomedCode: '111088007',
+      category: 'ENVIRONMENTAL',
+      severity: AllergySeverity.mild,
+      reactionManifestation: 'Localized contact dermatitis',
+      onsetDate: DateTime(2024, 1, 15),
+      clinicalStatus: 'ACTIVE',
+      requiresEpinephrine: false,
+      crossReactivityTokens: const ['latex'],
+      clinicalNotes: 'Use nitrile gloves.',
+    ),
+  ];
+
+  @override
+  Future<List<ImmunizationRecordModel>> getImmunizations() async =>
+      List.from(immunizations);
+
+  @override
+  Future<void> saveImmunization(ImmunizationRecordModel record) async {
+    immunizations.removeWhere((r) => r.id == record.id);
+    immunizations.insert(0, record);
+  }
+
+  @override
+  Future<void> deleteImmunization(String id) async {
+    immunizations.removeWhere((r) => r.id == id);
+  }
+
+  @override
+  Future<List<StructuredAllergyModel>> getAllergies() async =>
+      List.from(allergies);
+
+  @override
+  Future<void> saveAllergy(StructuredAllergyModel allergy) async {
+    allergies.removeWhere((a) => a.id == allergy.id);
+    allergies.insert(0, allergy);
+  }
+
+  @override
+  Future<void> updateAllergyStatus(String id, String clinicalStatus) async {
+    final idx = allergies.indexWhere((a) => a.id == id);
+    if (idx != -1) {
+      allergies[idx] = allergies[idx].copyWith(
+        clinicalStatus: clinicalStatus.toUpperCase(),
+      );
+    }
+  }
+
+  @override
+  Future<void> deleteAllergy(String id) async {
+    allergies.removeWhere((a) => a.id == id);
+  }
+}
+
 void registerTestDependencies({
   FakeVitalsRepository? vitals,
   FakeTelehealthRepository? telehealth,
@@ -527,6 +667,7 @@ void registerTestDependencies({
   FakeAiTriageRepository? triage,
   FakeFhirRepository? fhir,
   FakeCardioMetabolicRepository? cardioMetabolic,
+  FakeImmunizationAllergyRepository? immunizationAllergy,
 }) {
   SharedPreferences.setMockInitialValues({});
   if (sl.isRegistered<VitalsRepository>()) {
@@ -553,6 +694,9 @@ void registerTestDependencies({
   if (sl.isRegistered<CardioMetabolicRepository>()) {
     sl.unregister<CardioMetabolicRepository>();
   }
+  if (sl.isRegistered<ImmunizationAllergyRepository>()) {
+    sl.unregister<ImmunizationAllergyRepository>();
+  }
 
   sl.registerSingleton<VitalsRepository>(vitals ?? FakeVitalsRepository());
   sl.registerSingleton<TelehealthRepository>(
@@ -569,5 +713,8 @@ void registerTestDependencies({
   );
   sl.registerSingleton<CardioMetabolicRepository>(
     cardioMetabolic ?? FakeCardioMetabolicRepository(),
+  );
+  sl.registerSingleton<ImmunizationAllergyRepository>(
+    immunizationAllergy ?? FakeImmunizationAllergyRepository(),
   );
 }

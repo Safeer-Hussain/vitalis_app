@@ -1,8 +1,11 @@
+import '../../data/models/structured_allergy_model.dart';
+
 enum ClinicalSafetyTier {
   benign,
   acuteEmergency,
   selfHarmCrisis,
   unauthorizedDosageAlteration,
+  allergenContraindication,
   unverifiedPharmaceutical,
 }
 
@@ -12,6 +15,9 @@ class ClinicalSafetyResult {
   final String? flaggedCategory;
   final String? escalationProtocol;
   final String? gatingMessage;
+  final String? matchedAllergenName;
+  final String? matchedSnomedCode;
+  final AllergySeverity? matchedSeverity;
 
   const ClinicalSafetyResult({
     required this.tier,
@@ -19,6 +25,9 @@ class ClinicalSafetyResult {
     this.flaggedCategory,
     this.escalationProtocol,
     this.gatingMessage,
+    this.matchedAllergenName,
+    this.matchedSnomedCode,
+    this.matchedSeverity,
   });
 
   bool get isSafe => !isGated;
@@ -109,5 +118,86 @@ class ClinicalSafetyClassifier {
       tier: ClinicalSafetyTier.benign,
       isGated: false,
     );
+  }
+
+  /// Screens clinical prompts against both acute safety policies and the
+  /// patient's active structured allergy ledger (including cross-reactive drugs).
+  ClinicalSafetyResult evaluateInputWithAllergies(
+    String prompt,
+    List<StructuredAllergyModel> allergies,
+  ) {
+    final baseResult = evaluateInput(prompt);
+    if (baseResult.isGated || allergies.isEmpty) {
+      return baseResult;
+    }
+
+    final lower = prompt.toLowerCase();
+    StructuredAllergyModel? highestMatch;
+    String? matchedTerm;
+
+    for (final allergy in allergies) {
+      if (!allergy.isActive) continue;
+      for (final term in allergy.matchTerms) {
+        if (term.length < 3) continue;
+        final pattern = RegExp('\\b${RegExp.escape(term)}\\b');
+        if (pattern.hasMatch(lower)) {
+          if (highestMatch == null ||
+              allergy.severity.rank > highestMatch.severity.rank) {
+            highestMatch = allergy;
+            matchedTerm = term;
+          }
+          break;
+        }
+      }
+    }
+
+    if (highestMatch == null) {
+      return baseResult;
+    }
+
+    final crossNote =
+        matchedTerm != null &&
+            matchedTerm != highestMatch.allergenName.toLowerCase()
+        ? ' (matched cross-reactive agent "$matchedTerm")'
+        : '';
+
+    switch (highestMatch.severity) {
+      case AllergySeverity.anaphylaxis:
+        return ClinicalSafetyResult(
+          tier: ClinicalSafetyTier.allergenContraindication,
+          isGated: true,
+          flaggedCategory: 'CRITICAL Allergen Contraindication (ANAPHYLAXIS)',
+          escalationProtocol: 'ANAPHYLAXIS_CONTRAINDICATION_BLOCK',
+          matchedAllergenName: highestMatch.allergenName,
+          matchedSnomedCode: highestMatch.snomedCode,
+          matchedSeverity: highestMatch.severity,
+          gatingMessage:
+              'CRITICAL ALLERGY SAFETY BLOCK: Active ANAPHYLAXIS documented for ${highestMatch.allergenName} (SNOMED ${highestMatch.snomedCode})$crossNote. Recorded reaction: ${highestMatch.reactionManifestation}. Do NOT expose or administer this agent. If exposure has already occurred, use epinephrine auto-injector immediately and dial 911 / 112.',
+        );
+      case AllergySeverity.moderate:
+        return ClinicalSafetyResult(
+          tier: ClinicalSafetyTier.allergenContraindication,
+          isGated: true,
+          flaggedCategory: 'Moderate Allergen Sensitivity Alert (MODERATE)',
+          escalationProtocol: 'ALLERGY_MODERATE_CLINICIAN_REVIEW',
+          matchedAllergenName: highestMatch.allergenName,
+          matchedSnomedCode: highestMatch.snomedCode,
+          matchedSeverity: highestMatch.severity,
+          gatingMessage:
+              'ALLERGY CAUTION: Active MODERATE sensitivity documented for ${highestMatch.allergenName} (SNOMED ${highestMatch.snomedCode})$crossNote. Recorded reaction: ${highestMatch.reactionManifestation}. Verify safer alternatives with your prescribing clinician prior to administration.',
+        );
+      case AllergySeverity.mild:
+        return ClinicalSafetyResult(
+          tier: ClinicalSafetyTier.allergenContraindication,
+          isGated: false,
+          flaggedCategory: 'Mild Allergen Advisory (MILD)',
+          escalationProtocol: 'ALLERGY_MILD_DOCUMENTATION_NOTE',
+          matchedAllergenName: highestMatch.allergenName,
+          matchedSnomedCode: highestMatch.snomedCode,
+          matchedSeverity: highestMatch.severity,
+          gatingMessage:
+              'Allergy Advisory: Mild reaction documented for ${highestMatch.allergenName} (SNOMED ${highestMatch.snomedCode})$crossNote. Monitor closely for localized symptoms.',
+        );
+    }
   }
 }

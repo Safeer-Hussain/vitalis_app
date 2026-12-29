@@ -3,6 +3,7 @@ import 'package:sqflite/sqflite.dart';
 class DatabaseSeeder {
   static Future<void> seedDatabase(Database db) async {
     await _seedCardioMetabolicHistory(db);
+    await _seedImmunizationAndAllergyLedger(db);
 
     final count = Sqflite.firstIntValue(
       await db.rawQuery('SELECT COUNT(*) FROM telehealth_doctors'),
@@ -749,5 +750,170 @@ class DatabaseSeeder {
       'framingham_risk_percent': 2.5,
       'risk_tier': 'LOW',
     });
+  }
+
+  static Future<void> _seedImmunizationAndAllergyLedger(Database db) async {
+    final now = DateTime.now();
+
+    final immCount = Sqflite.firstIntValue(
+      await db.rawQuery('SELECT COUNT(*) FROM immunizations'),
+    );
+    if (immCount == null || immCount == 0) {
+      final batch = db.batch();
+      batch.insert('immunizations', {
+        'id': 'imm_seed_01',
+        'vaccine_name': 'COVID-19 mRNA (Moderna Spikevax)',
+        'cvx_code': '207',
+        'dose_series': 'Updated Booster',
+        'dose_number': 2,
+        'total_doses_in_series': 2,
+        'lot_number': 'MOD-2026-441A',
+        'manufacturer': 'ModernaTX, Inc.',
+        'administration_site': 'Left Deltoid IM',
+        'administered_date': now
+            .subtract(const Duration(days: 92))
+            .millisecondsSinceEpoch,
+        'next_booster_date': now
+            .add(const Duration(days: 273))
+            .millisecondsSinceEpoch,
+        'provider_name': 'Dr. Elena Rostova, MD',
+        'verification_status': 'VERIFIED',
+        'clinical_notes':
+            'Observed 15 minutes post-injection; zero adverse reactions.',
+      });
+      batch.insert('immunizations', {
+        'id': 'imm_seed_02',
+        'vaccine_name': 'Influenza, Seasonal Quadrivalent (IIV4)',
+        'cvx_code': '141',
+        'dose_series': 'Annual Dose',
+        'dose_number': 1,
+        'total_doses_in_series': 1,
+        'lot_number': 'SNF-8829K',
+        'manufacturer': 'Sanofi Pasteur',
+        'administration_site': 'Right Deltoid IM',
+        'administered_date': now
+            .subtract(const Duration(days: 335))
+            .millisecondsSinceEpoch,
+        'next_booster_date': now
+            .add(const Duration(days: 30))
+            .millisecondsSinceEpoch,
+        'provider_name': 'Vitalis Preventive Care Clinic',
+        'verification_status': 'VERIFIED',
+        'clinical_notes': 'Upcoming annual seasonal influenza booster due.',
+      });
+      batch.insert('immunizations', {
+        'id': 'imm_seed_03',
+        'vaccine_name': 'Tdap (Tetanus, Diphtheria, Pertussis)',
+        'cvx_code': '115',
+        'dose_series': '10-Year Booster',
+        'dose_number': 1,
+        'total_doses_in_series': 1,
+        'lot_number': 'GSK-TD-7104',
+        'manufacturer': 'GlaxoSmithKline',
+        'administration_site': 'Left Deltoid IM',
+        'administered_date': now
+            .subtract(const Duration(days: 730))
+            .millisecondsSinceEpoch,
+        'next_booster_date': now
+            .add(const Duration(days: 2920))
+            .millisecondsSinceEpoch,
+        'provider_name': 'Dr. James Wilson, MD',
+        'verification_status': 'VERIFIED',
+        'clinical_notes': 'Tolerated well without local erythema.',
+      });
+      batch.insert('immunizations', {
+        'id': 'imm_seed_04',
+        'vaccine_name': 'Hepatitis B, Recombinant (Engerix-B)',
+        'cvx_code': '43',
+        'dose_series': 'Primary Series',
+        'dose_number': 2,
+        'total_doses_in_series': 3,
+        'lot_number': 'GSK-HB-3192',
+        'manufacturer': 'GlaxoSmithKline',
+        'administration_site': 'Right Deltoid IM',
+        'administered_date': now
+            .subtract(const Duration(days: 150))
+            .millisecondsSinceEpoch,
+        'next_booster_date': now
+            .add(const Duration(days: 30))
+            .millisecondsSinceEpoch,
+        'provider_name': 'Metropolitan Endocrine & Primary Center',
+        'verification_status': 'VERIFIED',
+        'clinical_notes':
+            'Dose 3 of 3 scheduled at 6-month interval to complete series.',
+      });
+      await batch.commit(noResult: true);
+    }
+
+    final allergyCount = Sqflite.firstIntValue(
+      await db.rawQuery('SELECT COUNT(*) FROM structured_allergies'),
+    );
+    if (allergyCount == null || allergyCount == 0) {
+      final batch = db.batch();
+      batch.insert('structured_allergies', {
+        'id': 'alg_seed_01',
+        'allergen_name': 'Penicillin',
+        'snomed_code': '764146007',
+        'category': 'MEDICATION',
+        'severity': 'ANAPHYLAXIS',
+        'reaction_manifestation':
+            'Laryngeal edema, generalized urticaria, acute hypotension',
+        'onset_date': now
+            .subtract(const Duration(days: 2400))
+            .millisecondsSinceEpoch,
+        'clinical_status': 'ACTIVE',
+        'requires_epinephrine': 1,
+        'cross_reactivity_tokens':
+            'penicillin,amoxicillin,ampicillin,piperacillin,augmentin',
+        'clinical_notes': 'Strict beta-lactam avoidance. Use macrolide or fluoroquinolone alternatives per stewardship.',
+      });
+      batch.insert('structured_allergies', {
+        'id': 'alg_seed_02',
+        'allergen_name': 'Shellfish (Crustacean)',
+        'snomed_code': '735029006',
+        'category': 'FOOD',
+        'severity': 'ANAPHYLAXIS',
+        'reaction_manifestation': 'Angioedema, bronchospasm, wheezing',
+        'onset_date': now
+            .subtract(const Duration(days: 1800))
+            .millisecondsSinceEpoch,
+        'clinical_status': 'ACTIVE',
+        'requires_epinephrine': 1,
+        'cross_reactivity_tokens': 'shellfish,shrimp,crab,lobster,prawn',
+        'clinical_notes':
+            'Carry dual epinephrine auto-injectors during dining outside home.',
+      });
+      batch.insert('structured_allergies', {
+        'id': 'alg_seed_03',
+        'allergen_name': 'Aspirin / NSAIDs',
+        'snomed_code': '387458008',
+        'category': 'MEDICATION',
+        'severity': 'MODERATE',
+        'reaction_manifestation': 'Periorbital swelling, pruritic rash',
+        'onset_date': now
+            .subtract(const Duration(days: 900))
+            .millisecondsSinceEpoch,
+        'clinical_status': 'ACTIVE',
+        'requires_epinephrine': 0,
+        'cross_reactivity_tokens': 'aspirin,ibuprofen,naproxen,nsaid,ketorolac',
+        'clinical_notes': 'Consult physician before COX-1 inhibitor therapy; acetaminophen tolerated.',
+      });
+      batch.insert('structured_allergies', {
+        'id': 'alg_seed_04',
+        'allergen_name': 'Natural Rubber Latex',
+        'snomed_code': '111088007',
+        'category': 'ENVIRONMENTAL',
+        'severity': 'MILD',
+        'reaction_manifestation': 'Localized contact dermatitis',
+        'onset_date': now
+            .subtract(const Duration(days: 600))
+            .millisecondsSinceEpoch,
+        'clinical_status': 'ACTIVE',
+        'requires_epinephrine': 0,
+        'cross_reactivity_tokens': 'latex,rubber gloves',
+        'clinical_notes': 'Use nitrile gloves during clinical procedures.',
+      });
+      await batch.commit(noResult: true);
+    }
   }
 }

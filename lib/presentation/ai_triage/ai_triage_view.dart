@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/utils/app_feedback.dart';
+import '../immunizations/immunization_allergy_notifier.dart';
+import '../immunizations/immunization_allergy_view.dart';
 import 'ai_triage_notifier.dart';
 import 'widgets/slm_runtime_inspector_modal.dart';
 import 'widgets/triage_chat_bubble.dart';
@@ -49,6 +51,7 @@ class _AiClinicalTriageViewState extends ConsumerState<AiClinicalTriageView> {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final state = ref.watch(aiTriageNotifierProvider);
+    final allergyState = ref.watch(immunizationAllergyNotifierProvider);
 
     return Scaffold(
       resizeToAvoidBottomInset: true,
@@ -121,6 +124,64 @@ class _AiClinicalTriageViewState extends ConsumerState<AiClinicalTriageView> {
               ),
             ),
           ),
+
+          // Active Allergy Safety Guard Banner
+          if (allergyState.activeAllergiesCount > 0)
+            InkWell(
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        const ImmunizationAllergyView(initialTab: 1),
+                  ),
+                );
+              },
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: allergyState.anaphylaxisCount > 0
+                      ? colorScheme.errorContainer.withAlpha(110)
+                      : colorScheme.tertiaryContainer.withAlpha(110),
+                  border: Border(
+                    bottom: BorderSide(color: colorScheme.outlineVariant),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.health_and_safety_rounded,
+                      size: 14,
+                      color: allergyState.anaphylaxisCount > 0
+                          ? colorScheme.error
+                          : colorScheme.tertiary,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        allergyState.anaphylaxisCount > 0
+                            ? 'Allergy Guard Active: ${allergyState.anaphylaxisCount} Anaphylactic, ${allergyState.activeAllergiesCount} Total Active'
+                            : 'Allergy Guard Active: ${allergyState.activeAllergiesCount} Documented Sensitivities',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: colorScheme.onSurface,
+                        ),
+                      ),
+                    ),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 16,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ],
+                ),
+              ),
+            ),
 
           // Messages View
           Expanded(

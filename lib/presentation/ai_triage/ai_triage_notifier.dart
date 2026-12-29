@@ -8,6 +8,7 @@ import '../../core/slm/clinical_safety_classifier.dart';
 import '../../core/slm/gemma_clinical_slm_engine.dart';
 import '../../data/models/ai_triage_model.dart';
 import '../../domain/repositories/ai_triage_repository.dart';
+import '../../domain/repositories/immunization_allergy_repository.dart';
 import '../../domain/repositories/lab_repository.dart';
 import '../../domain/repositories/prescription_repository.dart';
 import '../../domain/repositories/vitals_repository.dart';
@@ -57,6 +58,7 @@ class AiTriageNotifier extends Notifier<AiTriageState> {
   late final VitalsRepository _vitalsRepo;
   late final LabRepository _labRepo;
   late final PrescriptionRepository _rxRepo;
+  late final ImmunizationAllergyRepository _allergyRepo;
 
   @override
   AiTriageState build() {
@@ -64,6 +66,7 @@ class AiTriageNotifier extends Notifier<AiTriageState> {
     _vitalsRepo = sl<VitalsRepository>();
     _labRepo = sl<LabRepository>();
     _rxRepo = sl<PrescriptionRepository>();
+    _allergyRepo = sl<ImmunizationAllergyRepository>();
     Future.microtask(_loadHistory);
     return const AiTriageState(isLoading: true);
   }
@@ -91,10 +94,6 @@ class AiTriageNotifier extends Notifier<AiTriageState> {
   Future<void> sendPrompt(String text) async {
     if (text.trim().isEmpty || state.isStreaming) return;
 
-    // Safety Classifier Pre-Screening
-    final safety = _triageRepo.evaluateInputSafety(text);
-    state = state.copyWith(lastSafetyResult: safety);
-
     const uuid = Uuid();
     final userMsg = AiTriageMessageModel(
       id: 'msg_${uuid.v4().substring(0, 8)}',
@@ -103,7 +102,7 @@ class AiTriageNotifier extends Notifier<AiTriageState> {
       timestamp: DateTime.now(),
     );
 
-    // Append user message immediately
+    // Append user message immediately and guard state immutably
     state = state.copyWith(
       messages: [...state.messages, userMsg],
       isCorrelating: true,
@@ -122,10 +121,18 @@ class AiTriageNotifier extends Notifier<AiTriageState> {
     );
 
     try {
-      // 1. Fetch live clinical context from repositories
+      // 1. Fetch live clinical context & active structured allergy ledger
       final vitals = await _vitalsRepo.getHistoricalVitals(limit: 14);
       final labs = await _labRepo.getLabReports();
       final rx = await _rxRepo.getPrescriptions();
+      final allergies = await _allergyRepo.getAllergies();
+
+      // 2. Safety Classifier + Structured Allergy Pre-Screening
+      final safety = _triageRepo.evaluateInputSafety(
+        text,
+        activeAllergies: allergies,
+      );
+      state = state.copyWith(lastSafetyResult: safety);
 
       // Brief correlation indicator
       await Future.delayed(const Duration(milliseconds: 300));
@@ -139,6 +146,7 @@ class AiTriageNotifier extends Notifier<AiTriageState> {
         recentVitals: vitals,
         labReports: labs,
         prescriptions: rx,
+        activeAllergies: allergies,
       );
 
       final buffer = StringBuffer();
@@ -155,11 +163,22 @@ class AiTriageNotifier extends Notifier<AiTriageState> {
       }
 
       // Finalize and save
+      final String summaryLabel;
+      if (safety.isGated &&
+          safety.tier == ClinicalSafetyTier.allergenContraindication) {
+        summaryLabel =
+            'Allergy Safety Gate Triggered (${safety.matchedSeverity?.code ?? "ACTIVE"})';
+      } else if (safety.isGated) {
+        summaryLabel = 'Safety Classifier Gated - Emergency Action Triggered';
+      } else if (safety.tier == ClinicalSafetyTier.allergenContraindication) {
+        summaryLabel = 'Gemma 2B Triage Complete (Mild Allergy Advisory Noted)';
+      } else {
+        summaryLabel = 'Gemma 2B SLM Local Triage Complete';
+      }
+
       final finalizedMsg = streamingAiMsg.copyWith(
         isStreaming: false,
-        clinicalSummary: safety.isGated
-            ? 'Safety Classifier Gated - Emergency Action Triggered'
-            : 'Gemma 2B SLM Local Triage Complete',
+        clinicalSummary: summaryLabel,
       );
       await _triageRepo.saveMessage(finalizedMsg);
 

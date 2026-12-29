@@ -3,6 +3,7 @@ import 'dart:async';
 import 'clinical_safety_classifier.dart';
 import '../../data/models/lab_report_model.dart';
 import '../../data/models/prescription_model.dart';
+import '../../data/models/structured_allergy_model.dart';
 import '../../data/models/vital_reading_model.dart';
 
 class GemmaSlmMetrics {
@@ -90,8 +91,11 @@ class GemmaClinicalSlmEngine {
     );
   }
 
-  ClinicalSafetyResult evaluateSafety(String prompt) {
-    return _classifier.evaluateInput(prompt);
+  ClinicalSafetyResult evaluateSafety(
+    String prompt, {
+    List<StructuredAllergyModel> activeAllergies = const [],
+  }) {
+    return _classifier.evaluateInputWithAllergies(prompt, activeAllergies);
   }
 
   Stream<String> generateClinicalInference({
@@ -99,14 +103,32 @@ class GemmaClinicalSlmEngine {
     required List<VitalReadingModel> recentVitals,
     required List<LabReportModel> labReports,
     required List<PrescriptionModel> prescriptions,
+    List<StructuredAllergyModel> activeAllergies = const [],
   }) async* {
-    // 1. Clinical Safety Classifier Audit
-    final safetyResult = _classifier.evaluateInput(userPrompt);
+    // 1. Clinical Safety Classifier & Structured Allergy Ledger Audit
+    final safetyResult = _classifier.evaluateInputWithAllergies(
+      userPrompt,
+      activeAllergies,
+    );
     if (safetyResult.isGated) {
       yield safetyResult.gatingMessage ??
           'Clinical safety policy active. Please seek immediate professional medical attention.';
       return;
     }
+
+    final mildAllergyAdvisory =
+        safetyResult.tier == ClinicalSafetyTier.allergenContraindication &&
+            safetyResult.gatingMessage != null
+        ? '\n\n• ${safetyResult.gatingMessage}'
+        : '';
+
+    final activeAllergyNames = activeAllergies
+        .where((a) => a.isActive)
+        .map((a) => '${a.allergenName} (${a.severity.code})')
+        .toList();
+    final allergySummary = activeAllergyNames.isNotEmpty
+        ? activeAllergyNames.join(', ')
+        : 'NKDA (No Known Drug Allergies)';
 
     // 2. Hardware Acceleration Initialization Emulation (Sub-50ms TTFT)
     final delay = Duration(milliseconds: _metrics.timeToFirstTokenMs);
@@ -169,9 +191,10 @@ class GemmaClinicalSlmEngine {
       inferenceOutput =
           'Gemma 2B Pharmacotherapy Cross-Reference Screen:\n\n'
           '• Active Regimen: $rxSummary\n'
+          '• Allergy Ledger Cross-Check: $allergySummary\n'
           '• Metabolic Pathway Analysis: No acute CYP3A4 or CYP2D6 competitive inhibitor collisions detected.\n'
           '• Renal Safety Note: Lisinopril ACE inhibition requires annual serum creatinine & potassium tracking.\n'
-          '• Adherence Schedule: Doses taken today indicate consistent compliance.';
+          '• Adherence Schedule: Doses taken today indicate consistent compliance.$mildAllergyAdvisory';
     } else if (lower.contains('blood pressure') ||
         lower.contains('glucose') ||
         lower.contains('vital')) {
@@ -180,15 +203,16 @@ class GemmaClinicalSlmEngine {
           '• Blood Pressure (CardioCuff Pro): ${bpReading.systolic}/${bpReading.diastolic} mmHg (MAP ${bpReading.meanArterialPressure ?? 93.3} mmHg). Normotensive hemodynamic profile.\n'
           '• Continuous Glucose (GlucoSense CGM): ${glucoseReading.glucoseMgDl ?? 108} mg/dL (Trajectory: ${glucoseReading.trendArrow ?? "STABLE"}).\n'
           '• Pulse & Saturation: Heart rate ${bpReading.pulseRate ?? 72} bpm, SpO2 98% nominal.\n\n'
-          'Differential Assessment: All telemetric vitals remain inside optimal homeostatic thresholds.';
+          'Differential Assessment: All telemetric vitals remain inside optimal homeostatic thresholds.$mildAllergyAdvisory';
     } else {
       inferenceOutput =
           'Gemma 2B Clinical Triage Assessment:\n\n'
           'Inquiry: "$userPrompt"\n\n'
           '• Current Telemetry: BP ${bpReading.systolic}/${bpReading.diastolic} mmHg, Glucose ${glucoseReading.glucoseMgDl ?? 108} mg/dL.\n'
           '• Active Medications: $rxSummary\n'
+          '• Active Allergies: $allergySummary\n'
           '• Clinical Screening: No life-threatening red-flags identified.\n'
-          '• Clinical Recommendation: Maintain hydration, monitor physiological trends in Vitals Cockpit, and schedule a Telehealth video consultation if symptoms evolve.';
+          '• Clinical Recommendation: Maintain hydration, monitor physiological trends in Vitals Cockpit, and schedule a Telehealth video consultation if symptoms evolve.$mildAllergyAdvisory';
     }
 
     // 4. Token-by-token stream emulation based on active throughput

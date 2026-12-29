@@ -267,7 +267,7 @@ This autonomous roadmap provides daily engineering sprints for continuous iterat
 ---
 
 ### Sprint 27: Clinical Immunization & Structured Allergy Ledger
-- Status: SCHEDULED
+- Status: COMPLETED
 - Scope: Construct longitudinal vaccine immunization dose series tracking (lot number, administration site, booster dates) and allergen reaction severity grading persisted in SQLite.
 - Acceptance Criteria:
   1. Normalized SQLite tables for immunizations and structured allergies with SNOMED/CVX code mapping.

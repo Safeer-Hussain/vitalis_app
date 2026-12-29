@@ -7,7 +7,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 class AppDatabase {
   static const String _databaseName = 'vitalis_clinical_vault.db';
-  static const int _databaseVersion = 2;
+  static const int _databaseVersion = 3;
 
   static Database? _database;
 
@@ -52,6 +52,9 @@ class AppDatabase {
   ) async {
     if (oldVersion < 2) {
       await _createCardioMetabolicTable(db);
+    }
+    if (oldVersion < 3) {
+      await _createImmunizationAndAllergyTables(db);
     }
   }
 
@@ -168,6 +171,7 @@ class AppDatabase {
     ''');
 
     await _createCardioMetabolicTable(db);
+    await _createImmunizationAndAllergyTables(db);
   }
 
   static Future<void> _createCardioMetabolicTable(Database db) async {
@@ -191,6 +195,43 @@ class AppDatabase {
         tdee_kcal REAL NOT NULL,
         framingham_risk_percent REAL NOT NULL,
         risk_tier TEXT NOT NULL
+      )
+    ''');
+  }
+
+  static Future<void> _createImmunizationAndAllergyTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS immunizations (
+        id TEXT PRIMARY KEY,
+        vaccine_name TEXT NOT NULL,
+        cvx_code TEXT NOT NULL,
+        dose_series TEXT NOT NULL,
+        dose_number INTEGER NOT NULL,
+        total_doses_in_series INTEGER NOT NULL,
+        lot_number TEXT NOT NULL,
+        manufacturer TEXT NOT NULL,
+        administration_site TEXT NOT NULL,
+        administered_date INTEGER NOT NULL,
+        next_booster_date INTEGER,
+        provider_name TEXT,
+        verification_status TEXT NOT NULL,
+        clinical_notes TEXT
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS structured_allergies (
+        id TEXT PRIMARY KEY,
+        allergen_name TEXT NOT NULL,
+        snomed_code TEXT NOT NULL,
+        category TEXT NOT NULL,
+        severity TEXT NOT NULL,
+        reaction_manifestation TEXT NOT NULL,
+        onset_date INTEGER,
+        clinical_status TEXT NOT NULL,
+        requires_epinephrine INTEGER NOT NULL DEFAULT 0,
+        cross_reactivity_tokens TEXT,
+        clinical_notes TEXT
       )
     ''');
   }

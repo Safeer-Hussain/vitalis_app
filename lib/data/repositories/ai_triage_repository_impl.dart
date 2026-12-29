@@ -9,6 +9,7 @@ import '../../domain/repositories/ai_triage_repository.dart';
 import '../models/ai_triage_model.dart';
 import '../models/lab_report_model.dart';
 import '../models/prescription_model.dart';
+import '../models/structured_allergy_model.dart';
 import '../models/vital_reading_model.dart';
 
 class AiTriageRepositoryImpl implements AiTriageRepository {
@@ -51,12 +52,14 @@ class AiTriageRepositoryImpl implements AiTriageRepository {
     required List<VitalReadingModel> recentVitals,
     required List<LabReportModel> labReports,
     required List<PrescriptionModel> prescriptions,
+    List<StructuredAllergyModel> activeAllergies = const [],
   }) {
     return _slmEngine.generateClinicalInference(
       userPrompt: userPrompt,
       recentVitals: recentVitals,
       labReports: labReports,
       prescriptions: prescriptions,
+      activeAllergies: activeAllergies,
     );
   }
 
@@ -69,7 +72,10 @@ class AiTriageRepositoryImpl implements AiTriageRepository {
   }
 
   @override
-  ClinicalSafetyResult evaluateInputSafety(String prompt) {
-    return _slmEngine.evaluateSafety(prompt);
+  ClinicalSafetyResult evaluateInputSafety(
+    String prompt, {
+    List<StructuredAllergyModel> activeAllergies = const [],
+  }) {
+    return _slmEngine.evaluateSafety(prompt, activeAllergies: activeAllergies);
   }
 }

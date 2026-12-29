@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/utils/app_feedback.dart';
 import '../../data/models/lab_report_model.dart';
+import '../immunizations/immunization_allergy_view.dart';
 import 'labs_notifier.dart';
 import 'widgets/biomarker_breakdown_sheet.dart';
 import 'widgets/biomarker_range_bar.dart';
@@ -64,6 +65,8 @@ class LabsView extends ConsumerWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       children: [
         _buildCategoryFilters(context, state, notifier),
+        const SizedBox(height: 10),
+        _buildImmunizationShortcutCard(context),
         const SizedBox(height: 12),
         _buildVaultHeader(context, state.filteredReports.length),
         const SizedBox(height: 8),
@@ -100,7 +103,9 @@ class LabsView extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _buildCategoryFilters(context, state, notifier),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
+                _buildImmunizationShortcutCard(context),
+                const SizedBox(height: 10),
                 _buildVaultHeader(context, state.filteredReports.length),
                 const SizedBox(height: 8),
                 ...state.filteredReports.map(
@@ -212,6 +217,53 @@ class LabsView extends ConsumerWidget {
             visualDensity: VisualDensity.compact,
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildImmunizationShortcutCard(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Card(
+      child: ListTile(
+        dense: true,
+        leading: Container(
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: colorScheme.tertiaryContainer,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Icon(
+            Icons.vaccines_rounded,
+            size: 18,
+            color: colorScheme.onTertiaryContainer,
+          ),
+        ),
+        title: Text(
+          'Immunizations & Allergy Ledger',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: colorScheme.onSurface,
+          ),
+        ),
+        subtitle: Text(
+          'CVX vaccine series & SNOMED CT severity safety guards',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: 10, color: colorScheme.onSurfaceVariant),
+        ),
+        trailing: Icon(
+          Icons.arrow_forward_ios_rounded,
+          size: 13,
+          color: colorScheme.primary,
+        ),
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const ImmunizationAllergyView()),
+          );
+        },
       ),
     );
   }

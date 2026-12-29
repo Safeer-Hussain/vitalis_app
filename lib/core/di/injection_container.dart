@@ -18,7 +18,9 @@ import '../../domain/repositories/vitals_repository.dart';
 import '../clinical/cardio_metabolic_calculator.dart';
 import '../fhir/fhir_r4_service.dart';
 import '../../data/repositories/cardio_metabolic_repository_impl.dart';
+import '../../data/repositories/immunization_allergy_repository_impl.dart';
 import '../../domain/repositories/cardio_metabolic_repository.dart';
+import '../../domain/repositories/immunization_allergy_repository.dart';
 
 final sl = GetIt.instance;
 
@@ -94,6 +96,13 @@ Future<void> initDependencyInjection() async {
         sl<LabRepository>(),
         sl<PrescriptionRepository>(),
       ),
+    );
+  }
+
+  // Clinical Immunization & Structured Allergy Ledger (Sprint 27)
+  if (!sl.isRegistered<ImmunizationAllergyRepository>()) {
+    sl.registerLazySingleton<ImmunizationAllergyRepository>(
+      () => ImmunizationAllergyRepositoryImpl(),
     );
   }
 }

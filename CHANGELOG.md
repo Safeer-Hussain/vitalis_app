@@ -2,6 +2,20 @@
 
 All notable changes to the Vitalis Clinical Ecosystem are documented in this file.
 
+## [1.0.3+4] - 2026-12-29
+
+### Added
+- **Clinical Immunization & Structured Allergy Ledger (Sprint 27)**:
+  - Upgraded `AppDatabase` schema to version 3 with normalized `immunizations` (CDC CVX vaccine code, dose series, lot number, manufacturer, administration site, booster date, verification status) and `structured_allergies` (SNOMED CT code, category, reaction severity, clinical status, epinephrine flag, cross-reactivity tokens) SQLite tables, migration handler (`onUpgrade`), and deterministic seeding in `DatabaseSeeder`.
+  - Added `ClinicalCodeCatalog` providing offline CDC CVX vaccine templates and SNOMED CT allergen templates with cross-reactivity drug token mappings.
+  - Built `ImmunizationRecordModel`, `StructuredAllergyModel` (`AllergySeverity`: `MILD`, `MODERATE`, `ANAPHYLAXIS`), `ImmunizationAllergyRepository`, and `ImmunizationAllergyRepositoryImpl` registered in `get_it`.
+  - Integrated structured allergy severity stratification directly into `ClinicalSafetyClassifier.evaluateInputWithAllergies(...)`, `GemmaClinicalSlmEngine`, `AiTriageRepository`, and `AiTriageNotifier`: `ANAPHYLAXIS` triggers hard emergency contraindication blocks (including cross-reactive drugs such as `amoxicillin` -> `Penicillin`), `MODERATE` gates for clinician review, and `MILD` emits non-gating advisories.
+  - Created `ImmunizationAllergyView` with 360dp dual-pane master-detail landscape layout, filtered search, severity chips, booster-due tracking, KPI strip, and validated `AddImmunizationModal` / `AddAllergyModal` sheets, wired into `SettingsView`, `LabsView`, and an interactive Allergy Guard banner in `AiClinicalTriageView`.
+
+### Changed
+- Bumped application version to `1.0.3+4` in `pubspec.yaml` and `SettingsView`.
+- Expanded automated test suite with unit and widget tests (`test/unit/immunization_allergy_test.dart`, `test/widget/immunization_allergy_view_test.dart`).
+
 ## [1.0.2+3] - 2026-12-14
 
 ### Added
